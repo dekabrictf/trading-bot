@@ -53,6 +53,11 @@ public class Main {
             DatabaseConfig dbConfig = loader.loadDatabase();
             AppConfig appConfig = loader.loadApp();
             LangConfig langConfig = loader.loadLang();
+            
+            log.info("🚀 Запуск {} v{} (environment: {})",
+            	    appConfig.getApp().getName(),
+            	    appConfig.getApp().getVersion(),
+            	    appConfig.getApp().getEnvironment());
 
             // 2. Прокси для Telegram (системные свойства JVM)
             applyTelegramProxy(appConfig.getProxy());
