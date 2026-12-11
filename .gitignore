@@ -1,0 +1,17 @@
+target/
+dependency-reduced-pom.xml
+
+*.db
+*.db1
+*.db2
+
+# Логи
+logs/
+*.log
+
+config.json
+database.json
+
+.settings/
+.classpath
+.project
