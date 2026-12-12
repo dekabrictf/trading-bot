@@ -4,6 +4,9 @@ import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 
 import lombok.extern.slf4j.Slf4j;
+import ru.dekabrictf.trading.bots.news.UserSettingsDao;
+
+import java.sql.SQLException;
 
 import javax.sql.DataSource;
 
@@ -36,6 +39,26 @@ public class DatabaseManager {
 
     public DataSource getDataSource() {
         return dataSource;
+    }
+    
+    public void createTablesIfNotExist(Class<?> clazz) {
+        try {
+            com.j256.ormlite.jdbc.DataSourceConnectionSource connectionSource = 
+                new com.j256.ormlite.jdbc.DataSourceConnectionSource(dataSource, "jdbc:mariadb://dummy");
+            com.j256.ormlite.table.TableUtils.createTableIfNotExists(connectionSource, clazz);
+            log.info("Table created/verified: {}", clazz.getSimpleName());
+        } catch (Exception e) {
+            log.error("Error creating table: {}", e.getMessage(), e);
+        }
+    }
+    
+    public UserSettingsDao getUserSettingsDao() {
+        try {
+            return new UserSettingsDao(dataSource);
+        } catch (SQLException e) {
+            log.error("❌ Ошибка создания UserSettingsDao: {}", e.getMessage(), e);
+            throw new RuntimeException(e);
+        }
     }
 
     public void close() {

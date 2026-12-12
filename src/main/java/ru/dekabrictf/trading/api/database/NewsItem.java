@@ -18,7 +18,7 @@ public class NewsItem {
     @DatabaseField(generatedId = true)
     private int id;
 
-    @DatabaseField(columnName = "event_time", dataType = com.j256.ormlite.field.DataType.DATE_STRING)
+    @DatabaseField(columnName = "event_time", persisterClass = LocalDateTimePersister.class)
     private LocalDateTime eventTime;
 
     @DatabaseField(columnName = "currency")
@@ -42,7 +42,7 @@ public class NewsItem {
     @DatabaseField(columnName = "source")
     private String source; // "forexfactory"
 
-    @DatabaseField(columnName = "created_at", dataType = com.j256.ormlite.field.DataType.DATE_STRING)
+    @DatabaseField(columnName = "created_at", persisterClass = LocalDateTimePersister.class)
     private LocalDateTime createdAt;
 
     public NewsItem(LocalDateTime eventTime, String currency, Importance importance,

@@ -11,13 +11,14 @@ import ru.dekabrictf.trading.api.time.DatePeriod;
 import ru.dekabrictf.trading.api.time.TimeUtil;
 
 import java.io.IOException;
+import java.sql.SQLException;
 import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.Collections;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
@@ -29,55 +30,63 @@ public class NewsService {
     private final CachedForexFactoryParser parser;
     private final MessageSender sender;
     private final LangConfig lang;
+    private final UserSettingsDao userSettingsDao;
 
-    // Хранение настроек торговой сессии
-    private final Map<Long, TradingSession> userSessions = new ConcurrentHashMap<>();
     private final Map<Long, Boolean> sessionStartSent = new ConcurrentHashMap<>();
     private final Map<Long, Boolean> sessionEndSent = new ConcurrentHashMap<>();
 
-    // Хранение статуса уведомлений и пользователей
-    private final Set<Long> disabledUsers = ConcurrentHashMap.newKeySet();
-    private final Map<Long, Boolean> userEnabledStatus = new ConcurrentHashMap<>();
-
-    public NewsService(CachedForexFactoryParser parser, MessageSender sender, LangConfig lang) {
+    public NewsService(CachedForexFactoryParser parser, MessageSender sender, LangConfig lang, UserSettingsDao userSettingsDao) {
         this.parser = parser;
         this.sender = sender;
         this.lang = lang;
+        this.userSettingsDao = userSettingsDao;
     }
 
-    // ==================== НАСТРОЙКИ СЕССИИ ====================
-
     public void setTradingSession(long chatId, LocalTime startTime, LocalTime endTime) {
-        userSessions.put(chatId, new TradingSession(startTime, endTime));
-        sessionStartSent.remove(chatId);
-        sessionEndSent.remove(chatId);
-        log.info("💾 Пользователь {} настроил сессию: {} - {} МСК", chatId, startTime, endTime);
+        try {
+            UserSettings settings = userSettingsDao.findByChatId(chatId);
+            if (settings == null) {
+                settings = new UserSettings(chatId);
+            }
+            settings.setSessionStartTime(startTime.toString());
+            settings.setSessionEndTime(endTime.toString());
+            userSettingsDao.saveOrUpdate(settings);
+            log.info("User {} session updated: {} - {}", chatId, startTime, endTime);
+        } catch (SQLException e) {
+            log.error("Error saving session for user {}: {}", chatId, e.getMessage(), e);
+        }
     }
 
     public TradingSession getTradingSession(long chatId) {
-        return userSessions.get(chatId);
+        try {
+            UserSettings settings = userSettingsDao.findByChatId(chatId);
+            if (settings == null) return null;
+            LocalTime start = LocalTime.parse(settings.getSessionStartTime());
+            LocalTime end = LocalTime.parse(settings.getSessionEndTime());
+            return new TradingSession(start, end);
+        } catch (Exception e) {
+            log.error("Error loading session for user {}: {}", chatId, e.getMessage(), e);
+            return null;
+        }
     }
 
     public boolean hasTradingSession(long chatId) {
-        return userSessions.containsKey(chatId);
+        return getTradingSession(chatId) != null;
     }
-
-    // ==================== ПРОВЕРКА СЕССИИ ====================
 
     public void checkTradingSession(long chatId) {
         if (!isNotificationsEnabled(chatId) || !isUserEnabled(chatId)) return;
 
-        TradingSession session = userSessions.get(chatId);
+        TradingSession session = getTradingSession(chatId);
         if (session == null) return;
 
         LocalDateTime now = LocalDateTime.now();
         DayOfWeek dayOfWeek = now.getDayOfWeek();
         LocalTime currentTime = now.toLocalTime();
 
-        // Выходные
         if (dayOfWeek == DayOfWeek.SATURDAY || dayOfWeek == DayOfWeek.SUNDAY) {
             if (!sessionStartSent.getOrDefault(chatId, false)) {
-                String weekendMsg = lang.getMessages().getOrDefault("session_weekend", "📅 Сегодня выходной.");
+                String weekendMsg = lang.getMessages().getOrDefault("session_weekend", "Weekend today.");
                 sender.sendHtml(chatId, weekendMsg);
                 sessionStartSent.put(chatId, true);
                 sessionEndSent.put(chatId, true);
@@ -85,67 +94,124 @@ public class NewsService {
             return;
         }
 
-        // Начало сессии
         boolean isStartTime = currentTime.getHour() == session.startTime().getHour()
                 && currentTime.getMinute() == session.startTime().getMinute();
+
         if (isStartTime && !sessionStartSent.getOrDefault(chatId, false)) {
-            String startMsg = lang.getMessages().getOrDefault("session_start", "🌅 Привет, трейдер!");
+            String startMsg = lang.getMessages().getOrDefault("session_start", "Hello, trader!");
             sender.sendHtml(chatId, startMsg);
             sessionStartSent.put(chatId, true);
             sessionEndSent.put(chatId, false);
-            log.info("🌅 Приветствие отправлено пользователю {}", chatId);
+            log.info("Greeting sent to user {}", chatId);
         }
 
-        // Конец сессии
         boolean isEndTime = currentTime.getHour() == session.endTime().getHour()
                 && currentTime.getMinute() == session.endTime().getMinute();
+
         if (isEndTime && !sessionEndSent.getOrDefault(chatId, false)) {
-            String endMsg = lang.getMessages().getOrDefault("session_end", "🌆 Сессия завершена.");
+            String endMsg = lang.getMessages().getOrDefault("session_end", "Session ended.");
             sender.sendHtml(chatId, endMsg);
             sessionEndSent.put(chatId, true);
             sessionStartSent.put(chatId, false);
-            log.info("🌆 Прощание отправлено пользователю {}", chatId);
+            log.info("Farewell sent to user {}", chatId);
         }
 
-        // Сброс в полночь
         if (currentTime.getHour() == 0 && currentTime.getMinute() == 0) {
             sessionStartSent.put(chatId, false);
             sessionEndSent.put(chatId, false);
         }
     }
 
-    // ==================== УВЕДОМЛЕНИЯ И ПОЛЬЗОВАТЕЛИ ====================
-
     public void setNotificationsEnabled(long chatId, boolean enabled) {
-        if (enabled) {
-            disabledUsers.remove(chatId);
-        } else {
-            disabledUsers.add(chatId);
+        try {
+            UserSettings settings = userSettingsDao.findByChatId(chatId);
+            if (settings == null) {
+                settings = new UserSettings(chatId);
+            }
+            settings.setNotificationsEnabled(enabled);
+            userSettingsDao.saveOrUpdate(settings);
+            log.info("Notifications for user {}: {}", chatId, enabled ? "ON" : "OFF");
+        } catch (SQLException e) {
+            log.error("Error updating notifications for user {}: {}", chatId, e.getMessage(), e);
         }
-        log.info("🔔 Уведомления для {}: {}", chatId, enabled ? "ВКЛ" : "ВЫКЛ");
     }
 
     public boolean isNotificationsEnabled(long chatId) {
-        return !disabledUsers.contains(chatId);
+        try {
+            UserSettings settings = userSettingsDao.findByChatId(chatId);
+            return settings == null || settings.isNotificationsEnabled();
+        } catch (SQLException e) {
+            log.error("Error checking notifications for user {}: {}", chatId, e.getMessage(), e);
+            return true;
+        }
     }
 
     public void setUserEnabled(long chatId, boolean enabled) {
-        userEnabledStatus.put(chatId, enabled);
+        try {
+            UserSettings settings = userSettingsDao.findByChatId(chatId);
+            if (settings == null) {
+                settings = new UserSettings(chatId);
+            }
+            settings.setUserEnabled(enabled);
+            userSettingsDao.saveOrUpdate(settings);
+            log.info("User {} status: {}", chatId, enabled ? "enabled" : "disabled");
+        } catch (SQLException e) {
+            log.error("Error updating user status for {}: {}", chatId, e.getMessage(), e);
+        }
     }
 
     public boolean isUserEnabled(long chatId) {
-        return userEnabledStatus.getOrDefault(chatId, true);
+        try {
+            UserSettings settings = userSettingsDao.findByChatId(chatId);
+            return settings == null || settings.isUserEnabled();
+        } catch (SQLException e) {
+            log.error("Error checking user status for {}: {}", chatId, e.getMessage(), e);
+            return true;
+        }
     }
 
     public Map<Long, Boolean> getAllUsersStatus() {
-        return Collections.unmodifiableMap(userEnabledStatus);
+        Map<Long, Boolean> result = new HashMap<>();
+        try {
+            List<UserSettings> all = userSettingsDao.findAll();
+            for (UserSettings settings : all) {
+                result.put(settings.getChatId(), settings.isUserEnabled());
+            }
+        } catch (SQLException e) {
+            log.error("Error loading all users status: {}", e.getMessage(), e);
+        }
+        return result;
     }
 
-    // ==================== НОВОСТИ ====================
+    public List<String> getTradingPairs(long chatId) {
+        try {
+            UserSettings settings = userSettingsDao.findByChatId(chatId);
+            if (settings == null || settings.getTradingPairs() == null || settings.getTradingPairs().isEmpty()) {
+                return List.of("EUR/USD", "GOLD");
+            }
+            return Arrays.asList(settings.getTradingPairs().split(","));
+        } catch (SQLException e) {
+            log.error("Error loading pairs for user {}: {}", chatId, e.getMessage(), e);
+            return List.of("EUR/USD", "GOLD");
+        }
+    }
+
+    public void setTradingPairs(long chatId, List<String> pairs) {
+        try {
+            UserSettings settings = userSettingsDao.findByChatId(chatId);
+            if (settings == null) {
+                settings = new UserSettings(chatId);
+            }
+            settings.setTradingPairs(String.join(",", pairs));
+            userSettingsDao.saveOrUpdate(settings);
+            log.info("User {} pairs updated: {}", chatId, pairs);
+        } catch (SQLException e) {
+            log.error("Error saving pairs for user {}: {}", chatId, e.getMessage(), e);
+        }
+    }
 
     public String buildNewsReport(DatePeriod period, List<String> userPairs, Importance minImportance) throws IOException {
         List<NewsItem> allNews = parser.getNews();
-
         List<NewsItem> filtered = allNews.stream()
                 .filter(item -> period.contains(item.getEventTime()))
                 .filter(item -> matchesPairs(item.getCurrency(), userPairs))
@@ -153,7 +219,7 @@ public class NewsService {
                 .sorted((a, b) -> a.getEventTime().compareTo(b.getEventTime()))
                 .collect(Collectors.toList());
 
-        log.debug("🔎 Фильтры: всего={}, по периоду={}, по парам={}",
+        log.debug("Filters: total={}, by period={}, by pairs={}",
                 allNews.size(),
                 allNews.stream().filter(i -> period.contains(i.getEventTime())).count(),
                 filtered.size());
@@ -163,8 +229,7 @@ public class NewsService {
 
     private boolean matchesPairs(String newsCurrency, List<String> userPairs) {
         if (userPairs == null || userPairs.isEmpty()) return true;
-        
-        // Маппинг для золота
+
         String effectiveCurrency = newsCurrency;
         if ("XAU".equalsIgnoreCase(newsCurrency)) {
             effectiveCurrency = "GOLD";
@@ -180,17 +245,17 @@ public class NewsService {
 
     public void sendNewsToUser(long chatId, DatePeriod period, List<String> userPairs, Importance minImportance) {
         if (!isUserEnabled(chatId)) {
-            sender.sendHtml(chatId, "⛔️ Ваш аккаунт отключён. Обратитесь к администратору.");
+            sender.sendHtml(chatId, "Your account is disabled. Contact administrator.");
             return;
         }
-        
+
         try {
             String report = buildNewsReport(period, userPairs, minImportance);
             sender.sendLongHtml(chatId, report, TELEGRAM_MAX_LENGTH);
-            log.info("✅ Отправлены новости за '{}' юзеру chatId={}", period.getName(), chatId);
+            log.info("News sent for '{}' to user chatId={}", period.getName(), chatId);
         } catch (IOException e) {
-            log.error("❌ Не удалось получить новости: {}", e.getMessage());
-            sender.sendHtml(chatId, lang.getMessages().getOrDefault("error_news_fetch", "⚠️ Ошибка"));
+            log.error("Failed to fetch news: {}", e.getMessage());
+            sender.sendHtml(chatId, lang.getMessages().getOrDefault("error_news_fetch", "Error fetching news"));
         }
     }
 
@@ -198,26 +263,21 @@ public class NewsService {
         Map<String, String> msgs = lang.getMessages();
         Map<String, String> emojis = lang.getEmojis();
 
-        String title = msgs.getOrDefault("news_report_title", "📰 Новостей за {period}")
+        String title = msgs.getOrDefault("news_report_title", "News for {period}")
                 .replace("{period}", period.getName());
 
         if (items.isEmpty()) {
-            return "<b>" + title + "</b>\n\n" + msgs.getOrDefault("no_news", "Новостей нет.");
+            return "<b>" + title + "</b>\n\n" + msgs.getOrDefault("no_news", "No news.");
         }
 
         StringBuilder sb = new StringBuilder();
         sb.append("<b>").append(title).append("</b>\n\n");
 
         LocalDateTime now = LocalDateTime.now();
-        String emojiCurrency = emojis.getOrDefault("currency", "💱");
-        String labelForecast = msgs.getOrDefault("label_forecast", "📊 Прогноз:");
-        String labelActual = msgs.getOrDefault("label_actual", "✅ Факт:");
-        String labelPrevious = msgs.getOrDefault("label_previous", "⏪ Пред.:");
-        
-        log.info("🔧 DEBUG: explanations={}, categories={}, countries={}",
-                lang.getNewsExplanations() == null ? "NULL" : lang.getNewsExplanations().size(),
-                lang.getNewsCategories() == null ? "NULL" : lang.getNewsCategories().size(),
-                lang.getCountries() == null ? "NULL" : lang.getCountries().size());
+        String emojiCurrency = emojis.getOrDefault("currency", "C");
+        String labelForecast = msgs.getOrDefault("label_forecast", "Forecast:");
+        String labelActual = msgs.getOrDefault("label_actual", "Actual:");
+        String labelPrevious = msgs.getOrDefault("label_previous", "Prev:");
 
         for (NewsItem item : items) {
             String impactEmoji = getImpactEmoji(item.getImportanceEnum(), emojis);
@@ -230,23 +290,20 @@ public class NewsService {
                 sb.append(" <i>(").append(countdown).append(")</i>");
             }
             if (category != null) {
-                sb.append("\n   ").append(category);
+                sb.append("\n ").append(category);
             }
 
-            // Страна и валюта
             String countryName = lang.getCountries().getOrDefault(item.getCurrency(), item.getCurrency());
-            sb.append("\n   ").append(emojiCurrency).append(" ")
-              .append(countryName).append(" — ").append(item.getTitle());
+            sb.append("\n ").append(emojiCurrency).append(" ")
+                    .append(countryName).append(" - ").append(item.getTitle());
 
-            // --- НОВОЕ: Прогноз, Факт с отклонением, Предыдущее ---
             if (item.getForecast() != null) {
-                sb.append("\n   ").append(labelForecast).append(" ").append(item.getForecast());
+                sb.append("\n ").append(labelForecast).append(" ").append(item.getForecast());
             }
 
             if (item.getActual() != null) {
                 Double actVal = TimeUtil.parseEconomicValue(item.getActual());
                 Double foreVal = TimeUtil.parseEconomicValue(item.getForecast());
-
                 String actualDisplay = item.getActual();
 
                 if (actVal != null && foreVal != null && foreVal != 0) {
@@ -262,36 +319,36 @@ public class NewsService {
                         devText = String.format("%s%.1f%%", sign, pct);
                     }
 
-                    String emoji = diff > 0 ? "🟢" : (diff < 0 ? "🔴" : "⚪");
+                    String emoji = diff > 0 ? "G" : (diff < 0 ? "R" : "W");
                     actualDisplay = String.format("%s %s (%s)", item.getActual(), emoji, devText);
                 }
-                sb.append("\n   ").append(labelActual).append(" ").append(actualDisplay);
+
+                sb.append("\n ").append(labelActual).append(" ").append(actualDisplay);
             }
 
             if (item.getPrevious() != null) {
-                sb.append("\n   ").append(labelPrevious).append(" ").append(item.getPrevious());
+                sb.append("\n ").append(labelPrevious).append(" ").append(item.getPrevious());
             }
 
-            // --- НОВОЕ: Подсказка для трейдера ---
             String explanation = getExplanation(item.getTitle(), item.getImportanceEnum(), lang.getNewsExplanations());
             if (explanation != null) {
                 for (String line : explanation.split("\n")) {
-                    sb.append("\n   ").append(line);
+                    sb.append("\n ").append(line);
                 }
             }
 
             sb.append("\n\n");
         }
+
         return sb.toString();
     }
-
-    // ==================== УТИЛИТЫ ====================
 
     private String categorizeNews(String title, Map<String, String> categories) {
         if (title == null || categories == null) return null;
         String upperTitle = title.toUpperCase();
         String bestMatch = null;
         int bestLength = 0;
+
         for (Map.Entry<String, String> entry : categories.entrySet()) {
             String keyword = entry.getKey().toUpperCase();
             if (upperTitle.contains(keyword) && keyword.length() > bestLength) {
@@ -307,31 +364,34 @@ public class NewsService {
         if (importance == Importance.LOW) return null;
 
         String upperTitle = title.toUpperCase();
-
         if (upperTitle.contains("FOMC")) return explanations.get("FOMC");
-        if (upperTitle.contains("INTEREST RATE") || upperTitle.contains("MONETARY POLICY") || upperTitle.contains("RATE")) return explanations.get("Interest Rate");
+        if (upperTitle.contains("INTEREST RATE") || upperTitle.contains("MONETARY POLICY") || upperTitle.contains("RATE"))
+            return explanations.get("Interest Rate");
         if (upperTitle.contains("NON-FARM") || upperTitle.contains("NFP")) return explanations.get("NFP");
         if (upperTitle.contains("CPI")) return explanations.get("CPI");
         if (upperTitle.contains("PPI")) return explanations.get("PPI");
         if (upperTitle.contains("GDP")) return explanations.get("GDP");
-        if (upperTitle.contains("UNEMPLOYMENT") || upperTitle.contains("JOBLESS")) return explanations.get("Unemployment");
+        if (upperTitle.contains("UNEMPLOYMENT") || upperTitle.contains("JOBLESS"))
+            return explanations.get("Unemployment");
         if (upperTitle.contains("RETAIL")) return explanations.get("Retail Sales");
         if (upperTitle.contains("PMI") || upperTitle.contains("ISM")) return explanations.get("PMI");
         if (upperTitle.contains("SPEAKS") || upperTitle.contains("SPEECH")) return explanations.get("Speech");
         if (upperTitle.contains("PRESS CONFERENCE")) return explanations.get("Press Conference");
         if (upperTitle.contains("MINUTES")) return explanations.get("Meeting Minutes");
-        if (upperTitle.contains("NATURAL GAS") || upperTitle.contains("GAS STORAGE")) return explanations.get("Natural Gas");
+        if (upperTitle.contains("NATURAL GAS") || upperTitle.contains("GAS STORAGE"))
+            return explanations.get("Natural Gas");
 
         return null;
     }
 
     private String getImpactEmoji(Importance importance, Map<String, String> emojis) {
         return switch (importance) {
-            case HIGH -> emojis.getOrDefault("importance_high", "🔴");
-            case MEDIUM -> emojis.getOrDefault("importance_medium", "🟡");
-            case LOW -> emojis.getOrDefault("importance_low", "🟢");
+            case HIGH -> emojis.getOrDefault("importance_high", "R");
+            case MEDIUM -> emojis.getOrDefault("importance_medium", "Y");
+            case LOW -> emojis.getOrDefault("importance_low", "G");
         };
     }
 
-    public record TradingSession(LocalTime startTime, LocalTime endTime) {}
+    public record TradingSession(LocalTime startTime, LocalTime endTime) {
+    }
 }
