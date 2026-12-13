@@ -3,11 +3,12 @@ package ru.dekabrictf.trading.api.parser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
-import ru.dekabrictf.trading.api.database.NewsItem;
+
 import ru.dekabrictf.trading.api.enums.Importance;
 import ru.dekabrictf.trading.api.http.HttpClient;
 import ru.dekabrictf.trading.api.http.HttpRequest;
 import ru.dekabrictf.trading.api.http.HttpResponse;
+import ru.dekabrictf.trading.bots.news.NewsItem;
 
 import java.io.IOException;
 import java.util.List;

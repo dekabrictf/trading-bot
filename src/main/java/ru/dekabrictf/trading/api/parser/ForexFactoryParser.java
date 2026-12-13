@@ -5,12 +5,13 @@ import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
-import ru.dekabrictf.trading.api.database.NewsItem;
+
 import ru.dekabrictf.trading.api.enums.Importance;
 import ru.dekabrictf.trading.api.http.HttpClient;
 import ru.dekabrictf.trading.api.http.HttpRequest;
 import ru.dekabrictf.trading.api.http.HttpResponse;
 import ru.dekabrictf.trading.api.time.TimeUtil;
+import ru.dekabrictf.trading.bots.news.NewsItem;
 
 import java.io.IOException;
 import java.time.LocalDateTime;

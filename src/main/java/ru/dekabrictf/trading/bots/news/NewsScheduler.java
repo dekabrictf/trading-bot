@@ -3,7 +3,6 @@ package ru.dekabrictf.trading.bots.news;
 import lombok.extern.slf4j.Slf4j;
 import ru.dekabrictf.trading.api.annotation.Schedule;
 import ru.dekabrictf.trading.api.config.LangConfig;
-import ru.dekabrictf.trading.api.database.NewsItem;
 import ru.dekabrictf.trading.api.enums.Importance;
 import ru.dekabrictf.trading.api.parser.CachedForexFactoryParser;
 import ru.dekabrictf.trading.api.telegram.MessageSender;
@@ -39,7 +38,6 @@ public class NewsScheduler {
         this.highImportancePairs = highImportancePairs;
     }
 
-    @Schedule.Task(name = "checkHighImportanceNews", initialDelayMs = 0, periodMs = 900000)
     public void checkHighImportanceNews() {
         try {
             List<NewsItem> news = parser.getNews();
@@ -62,7 +60,6 @@ public class NewsScheduler {
         }
     }
 
-    @Schedule.Task(name = "checkTradingSessions", initialDelayMs = 0, periodMs = 60000)
     public void checkTradingSessions() {
         try {
             List<UserSettings> allUsers = userSettingsDao.findAll();

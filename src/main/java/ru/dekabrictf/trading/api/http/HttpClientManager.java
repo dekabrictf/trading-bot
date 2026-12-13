@@ -19,8 +19,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class HttpClientManager implements HttpClient{
 
     private static volatile HttpClientManager instance;
-    private final OkHttpClient primaryClient;      // без прокси
-    private final OkHttpClient fallbackClient;     // с прокси
+    private final OkHttpClient primaryClient;      
+    private final OkHttpClient fallbackClient;     
     private final boolean fallbackEnabled;
     private final AtomicBoolean usingFallback = new AtomicBoolean(false);
     

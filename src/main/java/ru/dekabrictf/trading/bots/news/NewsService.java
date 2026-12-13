@@ -2,7 +2,6 @@ package ru.dekabrictf.trading.bots.news;
 
 import lombok.extern.slf4j.Slf4j;
 import ru.dekabrictf.trading.api.config.LangConfig;
-import ru.dekabrictf.trading.api.database.NewsItem;
 import ru.dekabrictf.trading.api.enums.Importance;
 import ru.dekabrictf.trading.api.parser.CachedForexFactoryParser;
 import ru.dekabrictf.trading.api.telegram.MessageSender;

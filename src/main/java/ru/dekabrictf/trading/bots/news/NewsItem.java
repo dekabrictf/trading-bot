@@ -1,10 +1,11 @@
-package ru.dekabrictf.trading.api.database;
+package ru.dekabrictf.trading.bots.news;
 
 import com.j256.ormlite.field.DatabaseField;
 import com.j256.ormlite.table.DatabaseTable;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
+import ru.dekabrictf.trading.api.database.LocalDateTimePersister;
 import ru.dekabrictf.trading.api.enums.Importance;
 
 import java.time.LocalDateTime;
@@ -25,7 +26,7 @@ public class NewsItem {
     private String currency;
 
     @DatabaseField(columnName = "importance")
-    private String importance; // "LOW", "MEDIUM", "HIGH"
+    private String importance; 
 
     @DatabaseField(columnName = "title")
     private String title;
@@ -40,7 +41,7 @@ public class NewsItem {
     private String previous;
 
     @DatabaseField(columnName = "source")
-    private String source; // "forexfactory"
+    private String source; 
 
     @DatabaseField(columnName = "created_at", persisterClass = LocalDateTimePersister.class)
     private LocalDateTime createdAt;

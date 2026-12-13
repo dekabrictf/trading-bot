@@ -5,7 +5,6 @@ dependency-reduced-pom.xml
 *.db1
 *.db2
 
-# Логи
 logs/
 *.log
 
@@ -15,3 +14,4 @@ database.json
 .settings/
 .classpath
 .project
+CONTEXT.md
