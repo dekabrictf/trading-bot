@@ -1,14 +1,5 @@
 package ru.dekabrictf.trading.bots.news;
 
-import lombok.extern.slf4j.Slf4j;
-import ru.dekabrictf.trading.api.annotation.Schedule;
-import ru.dekabrictf.trading.api.config.LangConfig;
-import ru.dekabrictf.trading.api.enums.Importance;
-import ru.dekabrictf.trading.api.parser.CachedForexFactoryParser;
-import ru.dekabrictf.trading.api.telegram.MessageSender;
-import ru.dekabrictf.trading.api.time.Countdown;
-import ru.dekabrictf.trading.api.time.TimeUtil;
-
 import java.io.IOException;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
@@ -17,16 +8,26 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+import lombok.extern.slf4j.Slf4j;
+import ru.dekabrictf.trading.api.config.LangConfig;
+import ru.dekabrictf.trading.api.enums.Importance;
+import ru.dekabrictf.trading.api.parser.CachedForexFactoryParser;
+import ru.dekabrictf.trading.api.telegram.MessageSender;
+import ru.dekabrictf.trading.api.time.Countdown;
+import ru.dekabrictf.trading.api.time.TimeUtil;
+
 @Slf4j
 public class NewsScheduler {
 
     private final CachedForexFactoryParser parser;
     private final MessageSender sender;
+    @lombok.NonNull
     private final LangConfig lang;
     private final NewsService newsService;
     private final UserSettingsDao userSettingsDao;
     private final Set<String> highImportancePairs;
     private final Set<String> sentNewsKeys = ConcurrentHashMap.newKeySet();
+    private final Set<String> sentUpcomingKeys = ConcurrentHashMap.newKeySet();
 
     public NewsScheduler(CachedForexFactoryParser parser, MessageSender sender, LangConfig lang,
                          NewsService newsService, UserSettingsDao userSettingsDao, Set<String> highImportancePairs) {
@@ -41,12 +42,13 @@ public class NewsScheduler {
     public void checkHighImportanceNews() {
         try {
             List<NewsItem> news = parser.getNews();
-            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime now = TimeUtil.nowMoscow();
 
             for (NewsItem item : news) {
                 if (item.getImportanceEnum() != Importance.HIGH) continue;
-                if (!highImportancePairs.contains(item.getCurrency())) continue;
+                if (!matchesGlobalPairs(item.getCurrency())) continue;
                 if (item.getEventTime().isBefore(now.minusMinutes(10))) continue;
+                if (item.getEventTime().isAfter(now.plusMinutes(1))) continue;
 
                 String key = item.getCurrency() + "|" + item.getTitle() + "|" + item.getEventTime();
                 if (!sentNewsKeys.add(key)) continue;
@@ -57,6 +59,32 @@ public class NewsScheduler {
             if (sentNewsKeys.size() > 500) sentNewsKeys.clear();
         } catch (IOException e) {
             log.error("Error in NewsScheduler: {}", e.getMessage());
+        }
+    }
+
+    public void checkUpcomingHighNews(int alertMinutesBefore) {
+        try {
+            List<NewsItem> news = parser.getNews();
+            LocalDateTime now = TimeUtil.nowMoscow();
+            LocalDateTime windowStart = now.plusMinutes(alertMinutesBefore - 1L);
+            LocalDateTime windowEnd = now.plusMinutes(alertMinutesBefore + 1L);
+
+            for (NewsItem item : news) {
+                if (item.getImportanceEnum() != Importance.HIGH) continue;
+                if (!matchesGlobalPairs(item.getCurrency())) continue;
+                if (item.getEventTime().isBefore(windowStart)) continue;
+                if (item.getEventTime().isAfter(windowEnd)) continue;
+
+                String key = item.getCurrency() + "|" + item.getTitle() + "|" + item.getEventTime();
+                if (!sentUpcomingKeys.add(key)) continue;
+
+                sendAlert(item);
+                log.info("Upcoming alert sent for {} at {}", item.getTitle(), item.getEventTime());
+            }
+
+            if (sentUpcomingKeys.size() > 500) sentUpcomingKeys.clear();
+        } catch (IOException e) {
+            log.error("Error in checkUpcomingHighNews: {}", e.getMessage());
         }
     }
 
@@ -77,6 +105,17 @@ public class NewsScheduler {
         }
     }
 
+    private boolean matchesGlobalPairs(String newsCurrency) {
+        if (newsCurrency == null) return false;
+        String effective = "XAU".equalsIgnoreCase(newsCurrency) ? "GOLD" : newsCurrency;
+        for (String pair : highImportancePairs) {
+            for (String part : pair.split("/")) {
+                if (part.trim().equalsIgnoreCase(effective)) return true;
+            }
+        }
+        return false;
+    }
+
     private void sendAlert(NewsItem item) {
         Map<String, String> msgs = lang.getMessages();
         Map<String, String> emojis = lang.getEmojis();
@@ -95,7 +134,7 @@ public class NewsScheduler {
                 .append(item.getTitle()).append("\n");
         sb.append(labelTime).append(" ").append(time);
 
-        if (item.getEventTime().isAfter(LocalDateTime.now())) {
+        if (item.getEventTime().isAfter(TimeUtil.nowMoscow())) {
             sb.append(" (").append(countdown).append(")");
         }
 

@@ -1,6 +1,8 @@
 package ru.dekabrictf.trading.api.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.InputStream;
@@ -12,6 +14,9 @@ public class ConfigLoader {
     private final ObjectMapper mapper = new ObjectMapper();
 
     private ConfigLoader() {}
+    
+    @Getter
+    private volatile LangConfig langConfig;
 
     public static ConfigLoader getInstance() {
         if (instance == null) {
@@ -69,6 +74,25 @@ public class ConfigLoader {
             return mapper.readValue(in, clazz);
         } catch (Exception e) {
             throw new RuntimeException("Ошибка чтения " + fileName, e);
+        }
+    }
+    
+    public LangConfig reloadLang() {
+        synchronized (this) {
+            java.io.File file = new java.io.File("lang.json");
+            if (file.exists()) {
+                try {
+                    langConfig = mapper.readValue(file, LangConfig.class);
+                    log.info("Lang reloaded from file: locale={}, keys={}", 
+                        langConfig.getLocale(), langConfig.getMessages() == null ? 0 : langConfig.getMessages().size());
+                    return langConfig;
+                } catch (Exception e) {
+                    log.warn("Failed to read lang.json from disk: {}", e.getMessage());
+                }
+            }
+            langConfig = loadLang();
+            log.info("Lang reloaded from classpath: locale={}", langConfig.getLocale());
+            return langConfig;
         }
     }
 }

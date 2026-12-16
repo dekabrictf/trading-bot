@@ -1,6 +1,7 @@
 package ru.dekabrictf.trading.api.parser;
 
 import lombok.extern.slf4j.Slf4j;
+import ru.dekabrictf.trading.api.time.TimeUtil;
 import ru.dekabrictf.trading.bots.news.NewsItem;
 
 import java.io.IOException;
@@ -23,23 +24,19 @@ public class CachedForexFactoryParser {
         this.cacheTtlMinutes = cacheTtlMinutes;
     }
 
-    /**
-     * Возвращает новости из кэша, если он свежий.
-     * Иначе парсит заново.
-     */
     public List<NewsItem> getNews() throws IOException {
         lock.lock();
         try {
             if (cachedNews != null && cacheTime != null
-                    && cacheTime.plusMinutes(cacheTtlMinutes).isAfter(LocalDateTime.now())) {
+                    && cacheTime.plusMinutes(cacheTtlMinutes).isAfter(TimeUtil.nowMoscow())) {
                 log.debug("📦 Отдаю из кэша (возраст {} мин)", 
-                        java.time.Duration.between(cacheTime, LocalDateTime.now()).toMinutes());
+                        java.time.Duration.between(cacheTime, TimeUtil.nowMoscow()).toMinutes());
                 return cachedNews;
             }
 
             log.info("🔄 Кэш устарел/пуст, парсим заново...");
             cachedNews = realParser.parse();
-            cacheTime = LocalDateTime.now();
+            cacheTime = TimeUtil.nowMoscow();
             log.info("📦 Кэш обновлён: {} новостей", cachedNews.size());
             return cachedNews;
 
@@ -47,10 +44,7 @@ public class CachedForexFactoryParser {
             lock.unlock();
         }
     }
-
-    /**
-     * Принудительно обновить кэш (например, при 429 через минуту).
-     */
+    
     public void invalidate() {
         lock.lock();
         try {

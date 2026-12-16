@@ -3,10 +3,15 @@ package ru.dekabrictf.trading.api.time;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
 public class TimeUtil {
+	
+	private static final ZoneId ZONE_MOSCOW = ZoneId.of("Europe/Moscow");
+	private static final ZoneId ZONE_FOREX_FACTORY = ZoneId.of("America/New_York");
 
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm");
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
@@ -29,7 +34,7 @@ public class TimeUtil {
     }
 
     public static boolean isTomorrow(LocalDateTime dateTime) {
-        return dateTime != null && dateTime.toLocalDate().equals(LocalDate.now().plusDays(1));
+        return dateTime != null && dateTime.toLocalDate().equals(nowMoscow().toLocalDate().plusDays(1));
     }
 
     public static LocalDateTime parseDateTime(String dateTimeStr) {
@@ -152,5 +157,24 @@ public class TimeUtil {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+    
+    /**
+      Конвертирует "голое" LocalDateTime из ForexFactory (EST/EDT) в московское время.
+      ForexFactory XML не содержит таймзону — время всегда в America/New_York.
+      America/New_York сам учитывает DST (EST зимой, EDT летом).
+     */
+    public static LocalDateTime toMoscowTime(LocalDateTime forexFactoryTime) {
+        if (forexFactoryTime == null) return null;
+        ZonedDateTime nyTime = forexFactoryTime.atZone(ZONE_FOREX_FACTORY);
+        return nyTime.withZoneSameInstant(ZONE_MOSCOW).toLocalDateTime();
+    }
+
+    /**
+      Текущее время в Москве. Использовать вместо LocalDateTime.now()
+      для сравнения с новостями из ForexFactory.
+     */
+    public static LocalDateTime nowMoscow() {
+        return LocalDateTime.now(ZONE_MOSCOW);
     }
 }

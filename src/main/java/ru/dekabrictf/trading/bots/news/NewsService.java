@@ -1,5 +1,6 @@
 package ru.dekabrictf.trading.bots.news;
 
+import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import ru.dekabrictf.trading.api.config.LangConfig;
 import ru.dekabrictf.trading.api.enums.Importance;
@@ -28,7 +29,9 @@ public class NewsService {
 
     private final CachedForexFactoryParser parser;
     private final MessageSender sender;
-    private final LangConfig lang;
+    @Setter
+    @lombok.NonNull
+    private volatile LangConfig lang;
     private final UserSettingsDao userSettingsDao;
 
     private final Map<Long, Boolean> sessionStartSent = new ConcurrentHashMap<>();
@@ -79,7 +82,7 @@ public class NewsService {
         TradingSession session = getTradingSession(chatId);
         if (session == null) return;
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = TimeUtil.nowMoscow();  
         DayOfWeek dayOfWeek = now.getDayOfWeek();
         LocalTime currentTime = now.toLocalTime();
 
@@ -235,7 +238,7 @@ public class NewsService {
         }
 
         for (String pair : userPairs) {
-            for (String part : pair.split("/")) {
+            for (String part : pair.split("/")) { 
                 if (part.trim().equalsIgnoreCase(effectiveCurrency)) return true;
             }
         }
@@ -272,7 +275,7 @@ public class NewsService {
         StringBuilder sb = new StringBuilder();
         sb.append("<b>").append(title).append("</b>\n\n");
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = TimeUtil.nowMoscow();
         String emojiCurrency = emojis.getOrDefault("currency", "C");
         String labelForecast = msgs.getOrDefault("label_forecast", "Forecast:");
         String labelActual = msgs.getOrDefault("label_actual", "Actual:");
@@ -363,23 +366,32 @@ public class NewsService {
         if (importance == Importance.LOW) return null;
 
         String upperTitle = title.toUpperCase();
-        if (upperTitle.contains("FOMC")) return explanations.get("FOMC");
-        if (upperTitle.contains("INTEREST RATE") || upperTitle.contains("MONETARY POLICY") || upperTitle.contains("RATE"))
-            return explanations.get("Interest Rate");
-        if (upperTitle.contains("NON-FARM") || upperTitle.contains("NFP")) return explanations.get("NFP");
-        if (upperTitle.contains("CPI")) return explanations.get("CPI");
-        if (upperTitle.contains("PPI")) return explanations.get("PPI");
-        if (upperTitle.contains("GDP")) return explanations.get("GDP");
-        if (upperTitle.contains("UNEMPLOYMENT") || upperTitle.contains("JOBLESS"))
-            return explanations.get("Unemployment");
-        if (upperTitle.contains("RETAIL")) return explanations.get("Retail Sales");
-        if (upperTitle.contains("PMI") || upperTitle.contains("ISM")) return explanations.get("PMI");
-        if (upperTitle.contains("SPEAKS") || upperTitle.contains("SPEECH")) return explanations.get("Speech");
-        if (upperTitle.contains("PRESS CONFERENCE")) return explanations.get("Press Conference");
-        if (upperTitle.contains("MINUTES")) return explanations.get("Meeting Minutes");
-        if (upperTitle.contains("NATURAL GAS") || upperTitle.contains("GAS STORAGE"))
-            return explanations.get("Natural Gas");
 
+        String key = null;
+        if (upperTitle.contains("FOMC")) key = "FOMC";
+        else if (upperTitle.contains("INTEREST RATE") || upperTitle.contains("MONETARY POLICY") || upperTitle.contains("RATE"))
+            key = "Interest Rate";
+        else if (upperTitle.contains("NON-FARM") || upperTitle.contains("NFP")) key = "NFP";
+        else if (upperTitle.contains("CPI")) key = "CPI";
+        else if (upperTitle.contains("PPI")) key = "PPI";
+        else if (upperTitle.contains("GDP")) key = "GDP";
+        else if (upperTitle.contains("UNEMPLOYMENT") || upperTitle.contains("JOBLESS"))
+            key = "Unemployment";
+        else if (upperTitle.contains("RETAIL")) key = "Retail Sales";
+        else if (upperTitle.contains("PMI") || upperTitle.contains("ISM")) key = "PMI";
+        else if (upperTitle.contains("SPEAKS") || upperTitle.contains("SPEECH")) key = "Speech";
+        else if (upperTitle.contains("PRESS CONFERENCE")) key = "Press Conference";
+        else if (upperTitle.contains("MINUTES")) key = "Meeting Minutes";
+        else if (upperTitle.contains("NATURAL GAS") || upperTitle.contains("GAS STORAGE"))
+            key = "Natural Gas";
+
+        if (key != null) {
+            String explanation = explanations.get(key);
+            if (explanation == null) {
+                log.debug("Missing explanation key '{}' for news: {}", key, title);
+            }
+            return explanation;
+        }
         return null;
     }
 

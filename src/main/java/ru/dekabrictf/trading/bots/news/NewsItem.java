@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
 import ru.dekabrictf.trading.api.database.LocalDateTimePersister;
 import ru.dekabrictf.trading.api.enums.Importance;
+import ru.dekabrictf.trading.api.time.TimeUtil;
 
 import java.time.LocalDateTime;
 
@@ -56,7 +57,7 @@ public class NewsItem {
         this.actual = actual;
         this.previous = previous;
         this.source = source;
-        this.createdAt = LocalDateTime.now();
+        this.createdAt = TimeUtil.nowMoscow();
     }
 
     public Importance getImportanceEnum() {

@@ -88,7 +88,7 @@ public class ForexFactoryParser {
         }
 
         // Делегируем парсинг даты в TimeUtil — парсер не знает про форматы
-        LocalDateTime eventTime = TimeUtil.parseForexFactoryDateTime(date, time);
+        LocalDateTime eventTime = TimeUtil.toMoscowTime(TimeUtil.parseForexFactoryDateTime(date, time));
         if (eventTime == null) {
             log.warn("⚠️ Не удалось распарсить дату: '{} {}' — новость пропущена", date, time);
             return null;

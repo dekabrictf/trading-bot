@@ -3,6 +3,8 @@ package ru.dekabrictf.trading;
 import lombok.extern.slf4j.Slf4j;
 import org.telegram.telegrambots.meta.TelegramBotsApi;
 import org.telegram.telegrambots.updatesreceivers.DefaultBotSession;
+
+import ru.dekabrictf.trading.api.admin.CommandListener;
 import ru.dekabrictf.trading.api.config.AppConfig;
 import ru.dekabrictf.trading.api.config.ConfigLoader;
 import ru.dekabrictf.trading.api.config.DatabaseConfig;
@@ -42,6 +44,7 @@ public class Application {
     private NewsBot newsBot;
     private ScheduledExecutorService scheduler;
     private boolean running;
+    private CommandListener commandListener;
 
     public void start() {
         try {
@@ -135,6 +138,12 @@ public class Application {
 
     private void initScheduler(AppConfig appConfig, LangConfig langConfig, UserSettingsDao userSettingsDao) {
         AppConfig.BotConfig botConfig = appConfig.getBots().get("news");
+        commandListener = new CommandListener(
+        	    appConfig.getApp().getAdminFifoPath(),
+        	    ConfigLoader.getInstance(),
+        	    newsService
+        	);
+        	commandListener.start();
         if (botConfig == null || !botConfig.isEnabled()) return;
 
         scheduler = Executors.newScheduledThreadPool(2, r -> {
@@ -153,12 +162,18 @@ public class Application {
         );
 
         long newsInterval = botConfig.getUpdateIntervalMin() > 0 ? botConfig.getUpdateIntervalMin() : 15;
-
         scheduler.scheduleWithFixedDelay(
             new SafeTask(newsScheduler::checkHighImportanceNews, "checkHighImportanceNews"),
             0, newsInterval, TimeUnit.MINUTES
         );
         log.info("Scheduled task 'checkHighImportanceNews' registered: delay {}m", newsInterval);
+
+        int alertMinutesBefore = botConfig.getAlertMinutesBefore();
+        scheduler.scheduleWithFixedDelay(
+            new SafeTask(() -> newsScheduler.checkUpcomingHighNews(alertMinutesBefore), "checkUpcomingHighNews"),
+            0, 1, TimeUnit.MINUTES
+        );
+        log.info("Scheduled task 'checkUpcomingHighNews' registered: alert {} min before, delay 1m", alertMinutesBefore);
 
         scheduler.scheduleWithFixedDelay(
             new SafeTask(newsScheduler::checkTradingSessions, "checkTradingSessions"),
@@ -203,7 +218,8 @@ public class Application {
         }
         if (httpClient != null) httpClient.shutdown();
         if (dbManager != null) dbManager.close();
-
+        if (commandListener != null) commandListener.stop();
+        
         log.info("Application stopped successfully");
     }
 }

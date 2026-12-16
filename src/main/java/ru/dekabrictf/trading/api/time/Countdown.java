@@ -14,7 +14,7 @@ public class Countdown {
     }
 
     public static Countdown from(LocalDateTime targetTime) {
-        return new Countdown(targetTime, LocalDateTime.now());
+        return new Countdown(targetTime, TimeUtil.nowMoscow());
     }
 
     public boolean isExpired() {

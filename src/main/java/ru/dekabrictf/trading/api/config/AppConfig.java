@@ -15,6 +15,7 @@ public class AppConfig {
         private String name;
         private String version;
         private String environment;
+        private String adminFifoPath = "/opt/trading/tradingbot.ctl";
     }
 
     @Data
@@ -24,6 +25,7 @@ public class AppConfig {
         private boolean restrictAccess = true;  // ← НОВОЕ ПОЛЕ
         private long[] allowedUsers;
         private int updateIntervalMin = 5;
+        private int alertMinutesBefore = 15;
         private String source;
         private List<String> pairs; 
     }

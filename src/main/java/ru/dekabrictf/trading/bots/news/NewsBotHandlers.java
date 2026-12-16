@@ -31,6 +31,7 @@ public class NewsBotHandlers {
     private final Map<Long, String> tempSettings = new ConcurrentHashMap<>();
 
     private final MessageSender sender;
+    @lombok.NonNull
     private final LangConfig lang;
     private final NewsService newsService;
 
