@@ -260,6 +260,13 @@ public class NewsService {
             sender.sendHtml(chatId, lang.getMessages().getOrDefault("error_news_fetch", "Error fetching news"));
         }
     }
+    
+    private String escapeHtml(String text) {
+        if (text == null) return null;
+        return text.replace("&", "&amp;")
+                   .replace("<", "&lt;")
+                   .replace(">", "&gt;");
+    }
 
     private String formatReport(DatePeriod period, List<NewsItem> items) {
         Map<String, String> msgs = lang.getMessages();
@@ -274,7 +281,7 @@ public class NewsService {
 
         StringBuilder sb = new StringBuilder();
         sb.append("<b>").append(title).append("</b>\n\n");
-
+        
         LocalDateTime now = TimeUtil.nowMoscow();
         String emojiCurrency = emojis.getOrDefault("currency", "C");
         String labelForecast = msgs.getOrDefault("label_forecast", "Forecast:");
@@ -297,16 +304,16 @@ public class NewsService {
 
             String countryName = lang.getCountries().getOrDefault(item.getCurrency(), item.getCurrency());
             sb.append("\n ").append(emojiCurrency).append(" ")
-                    .append(countryName).append(" - ").append(item.getTitle());
+                    .append(countryName).append(" - ").append(escapeHtml(item.getTitle()));
 
             if (item.getForecast() != null) {
-                sb.append("\n ").append(labelForecast).append(" ").append(item.getForecast());
+                sb.append("\n ").append(labelForecast).append(" ").append(escapeHtml(item.getForecast()));
             }
 
             if (item.getActual() != null) {
                 Double actVal = TimeUtil.parseEconomicValue(item.getActual());
                 Double foreVal = TimeUtil.parseEconomicValue(item.getForecast());
-                String actualDisplay = item.getActual();
+                String actualDisplay = escapeHtml(item.getActual());
 
                 if (actVal != null && foreVal != null && foreVal != 0) {
                     double diff = actVal - foreVal;
@@ -321,15 +328,15 @@ public class NewsService {
                         devText = String.format("%s%.1f%%", sign, pct);
                     }
 
-                    String emoji = diff > 0 ? "G" : (diff < 0 ? "R" : "W");
-                    actualDisplay = String.format("%s %s (%s)", item.getActual(), emoji, devText);
+                    String emoji = diff > 0 ? "🟢" : (diff < 0 ? "🔴" : "⚪");
+                    actualDisplay = String.format("%s %s (%s)", escapeHtml(item.getActual()), emoji, devText);
                 }
 
                 sb.append("\n ").append(labelActual).append(" ").append(actualDisplay);
             }
 
             if (item.getPrevious() != null) {
-                sb.append("\n ").append(labelPrevious).append(" ").append(item.getPrevious());
+                sb.append("\n ").append(labelPrevious).append(" ").append(escapeHtml(item.getPrevious()));
             }
 
             String explanation = getExplanation(item.getTitle(), item.getImportanceEnum(), lang.getNewsExplanations());
