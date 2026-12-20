@@ -15,6 +15,9 @@ import ru.dekabrictf.trading.api.parser.CachedForexFactoryParser;
 import ru.dekabrictf.trading.api.telegram.MessageSender;
 import ru.dekabrictf.trading.api.time.Countdown;
 import ru.dekabrictf.trading.api.time.TimeUtil;
+import ru.dekabrictf.trading.bots.news.dao.UserSettingsDao;
+import ru.dekabrictf.trading.bots.news.entity.UserSettings;
+import ru.dekabrictf.trading.model.NewsItem;
 
 @Slf4j
 public class NewsScheduler {
@@ -131,7 +134,7 @@ public class NewsScheduler {
         StringBuilder sb = new StringBuilder();
         sb.append(alertTitle).append("\n\n");
         sb.append(emojiCurrency).append(" <b>").append(item.getCurrency()).append("</b> - ")
-                .append(item.getTitle()).append("\n");
+                .append(escapeHtml(item.getTitle())).append("\n");
         sb.append(labelTime).append(" ").append(time);
 
         if (item.getEventTime().isAfter(TimeUtil.nowMoscow())) {
@@ -139,11 +142,11 @@ public class NewsScheduler {
         }
 
         if (item.getForecast() != null) {
-            sb.append("\n").append(labelForecast).append(" ").append(item.getForecast());
+            sb.append("\n").append(labelForecast).append(" ").append(escapeHtml(item.getForecast()));
         }
 
         if (item.getActual() != null) {
-            sb.append("\n").append(labelActual).append(" ").append(item.getActual());
+            sb.append("\n").append(labelActual).append(" ").append(escapeHtml(item.getActual()));
         }
 
         String message = sb.toString();
@@ -151,12 +154,16 @@ public class NewsScheduler {
         try {
             List<UserSettings> allUsers = userSettingsDao.findAll();
             for (UserSettings settings : allUsers) {
-                if (settings.isUserEnabled() && settings.isNotificationsEnabled()) {
-                    try {
-                        sender.sendHtml(settings.getChatId(), message);
-                    } catch (Exception e) {
-                        log.warn("Failed to send alert to user {}: {}", settings.getChatId(), e.getMessage());
-                    }
+                if (!settings.isUserEnabled() || !settings.isNotificationsEnabled()) continue;
+
+                // Персональный фильтр: слать только если валюта новости есть в парах юзера
+                List<String> userPairs = newsService.getTradingPairs(settings.getChatId());
+                if (!newsService.matchesPairs(item.getCurrency(), userPairs)) continue;
+
+                try {
+                    sender.sendHtml(settings.getChatId(), message);
+                } catch (Exception e) {
+                    log.warn("Failed to send alert to user {}: {}", settings.getChatId(), e.getMessage());
                 }
             }
         } catch (SQLException e) {
@@ -164,5 +171,12 @@ public class NewsScheduler {
         }
 
         log.info("Alert sent: {} {}", item.getCurrency(), item.getTitle());
+    }
+
+    private String escapeHtml(String text) {
+        if (text == null) return null;
+        return text.replace("&", "&amp;")
+                   .replace("<", "&lt;")
+                   .replace(">", "&gt;");
     }
 }

@@ -1,4 +1,4 @@
-package ru.dekabrictf.trading.bots.news;
+package ru.dekabrictf.trading.model;
 
 import com.j256.ormlite.field.DatabaseField;
 import com.j256.ormlite.table.DatabaseTable;

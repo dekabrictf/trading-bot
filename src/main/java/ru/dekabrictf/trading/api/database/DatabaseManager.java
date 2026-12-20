@@ -4,7 +4,7 @@ import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 
 import lombok.extern.slf4j.Slf4j;
-import ru.dekabrictf.trading.bots.news.UserSettingsDao;
+import ru.dekabrictf.trading.bots.news.dao.UserSettingsDao;
 
 import java.sql.SQLException;
 
@@ -29,7 +29,7 @@ public class DatabaseManager {
         config.setConnectionTimeout(30000);
         config.setIdleTimeout(600000);
         config.setMaxLifetime(1800000);
-        config.setPoolName("TradingBotPool");
+        config.setPoolName("TradingCorePool");
 
         this.dataSource = new HikariDataSource(config);
 
@@ -56,7 +56,7 @@ public class DatabaseManager {
         try {
             return new UserSettingsDao(dataSource);
         } catch (SQLException e) {
-            log.error("❌ Ошибка создания UserSettingsDao: {}", e.getMessage(), e);
+            log.error("Error creating UserSettingsDao: {}", e.getMessage(), e);
             throw new RuntimeException(e);
         }
     }

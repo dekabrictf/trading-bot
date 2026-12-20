@@ -20,11 +20,11 @@ import ru.dekabrictf.trading.api.telegram.TelegramMessageSender;
 import ru.dekabrictf.trading.api.telegram.TelegramRouter;
 import ru.dekabrictf.trading.bots.news.NewsBot;
 import ru.dekabrictf.trading.bots.news.NewsBotHandlers;
-import ru.dekabrictf.trading.bots.news.NewsItem;
 import ru.dekabrictf.trading.bots.news.NewsScheduler;
 import ru.dekabrictf.trading.bots.news.NewsService;
-import ru.dekabrictf.trading.bots.news.UserSettings;
-import ru.dekabrictf.trading.bots.news.UserSettingsDao;
+import ru.dekabrictf.trading.bots.news.dao.UserSettingsDao;
+import ru.dekabrictf.trading.bots.news.entity.UserSettings;
+import ru.dekabrictf.trading.model.NewsItem;
 
 import java.util.Arrays;
 import java.util.HashSet;

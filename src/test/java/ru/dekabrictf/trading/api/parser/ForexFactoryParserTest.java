@@ -8,7 +8,7 @@ import ru.dekabrictf.trading.api.enums.Importance;
 import ru.dekabrictf.trading.api.http.HttpClient;
 import ru.dekabrictf.trading.api.http.HttpRequest;
 import ru.dekabrictf.trading.api.http.HttpResponse;
-import ru.dekabrictf.trading.bots.news.NewsItem;
+import ru.dekabrictf.trading.model.NewsItem;
 
 import java.io.IOException;
 import java.util.List;

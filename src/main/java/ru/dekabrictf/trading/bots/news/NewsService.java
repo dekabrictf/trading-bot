@@ -9,6 +9,9 @@ import ru.dekabrictf.trading.api.telegram.MessageSender;
 import ru.dekabrictf.trading.api.time.Countdown;
 import ru.dekabrictf.trading.api.time.DatePeriod;
 import ru.dekabrictf.trading.api.time.TimeUtil;
+import ru.dekabrictf.trading.bots.news.dao.UserSettingsDao;
+import ru.dekabrictf.trading.bots.news.entity.UserSettings;
+import ru.dekabrictf.trading.model.NewsItem;
 
 import java.io.IOException;
 import java.sql.SQLException;
@@ -229,7 +232,7 @@ public class NewsService {
         return formatReport(period, filtered);
     }
 
-    private boolean matchesPairs(String newsCurrency, List<String> userPairs) {
+    public boolean matchesPairs(String newsCurrency, List<String> userPairs) {
         if (userPairs == null || userPairs.isEmpty()) return true;
 
         String effectiveCurrency = newsCurrency;
