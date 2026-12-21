@@ -7,7 +7,10 @@ target/
 .settings/ 
 dependency-reduced-pom.xml 
 logs/ 
+CONTEXT.md
 src/main/resources/config.json 
 src/main/resources/database.json 
 src/main/resources/lang.json 
 src/main/resources/logback.xml 
+legacycode
+trading.7z
