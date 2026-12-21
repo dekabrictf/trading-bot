@@ -5,6 +5,7 @@ target/
 .classpath 
 .project 
 .settings/ 
+CONTEXT.md
 dependency-reduced-pom.xml 
 logs/ 
 CONTEXT.md
