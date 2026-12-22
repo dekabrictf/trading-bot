@@ -15,7 +15,6 @@ public class AppConfig {
         private String name;
         private String version;
         private String environment;
-        private String adminFifoPath = "/opt/trading/tradingbot.ctl";
     }
 
     @Data

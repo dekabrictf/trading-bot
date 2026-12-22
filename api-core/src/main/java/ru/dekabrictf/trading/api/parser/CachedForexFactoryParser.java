@@ -2,7 +2,7 @@ package ru.dekabrictf.trading.api.parser;
 
 import lombok.extern.slf4j.Slf4j;
 import ru.dekabrictf.trading.api.time.TimeUtil;
-import ru.dekabrictf.trading.model.NewsItem;
+import ru.dekabrictf.trading.api.model.NewsItem;
 
 import java.io.IOException;
 import java.time.LocalDateTime;

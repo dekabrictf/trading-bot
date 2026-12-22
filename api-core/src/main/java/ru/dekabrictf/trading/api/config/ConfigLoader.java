@@ -32,9 +32,9 @@ public class ConfigLoader {
     public DatabaseConfig loadDatabase() {
         DatabaseConfig cfg = read("database.json", DatabaseConfig.class);
         if (cfg.getJdbcUrl() == null || cfg.getJdbcUrl().isBlank()) {
-            throw new IllegalStateException("database.json: jdbcUrl пустой");
+            throw new IllegalStateException("database.json: jdbcUrl empty");
         }
-        log.info("✅ database.json загружен: {}", cfg.getJdbcUrl());
+        log.info("✅ database.json loaded: {}", cfg.getJdbcUrl());
         return cfg;
     }
 

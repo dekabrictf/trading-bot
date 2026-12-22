@@ -11,7 +11,7 @@ import ru.dekabrictf.trading.api.http.HttpClient;
 import ru.dekabrictf.trading.api.http.HttpRequest;
 import ru.dekabrictf.trading.api.http.HttpResponse;
 import ru.dekabrictf.trading.api.time.TimeUtil;
-import ru.dekabrictf.trading.model.NewsItem;
+import ru.dekabrictf.trading.api.model.NewsItem;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
@@ -87,7 +87,6 @@ public class ForexFactoryParser {
             return null;
         }
 
-        // Делегируем парсинг даты в TimeUtil — парсер не знает про форматы
         LocalDateTime eventTime = TimeUtil.toMoscowTime(TimeUtil.parseForexFactoryDateTime(date, time));
         if (eventTime == null) {
             log.warn("⚠️ Не удалось распарсить дату: '{} {}' — новость пропущена", date, time);

@@ -4,7 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
-import ru.dekabrictf.trading.bots.news.NewsBot;
+import org.telegram.telegrambots.meta.bots.AbsSender;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,11 +12,11 @@ import java.util.List;
 @Slf4j
 public class TelegramMessageSender implements MessageSender {
 
-    private final NewsBot bot;
+	private final AbsSender sender;
 
-    public TelegramMessageSender(NewsBot bot) {
-        this.bot = bot;
-    }
+	public TelegramMessageSender(AbsSender sender) {
+	    this.sender = sender;
+	}
 
     @Override
     public void send(long chatId, String text) {
@@ -24,9 +24,9 @@ public class TelegramMessageSender implements MessageSender {
         msg.setChatId(chatId);
         msg.setText(text);
         try {
-            bot.execute(msg);
+            sender.execute(msg);
         } catch (TelegramApiException e) {
-            log.error("Ошибка отправки Telegram сообщения: {}", e.getMessage());
+            log.error("Error sending Telegram message: {}", e.getMessage());
         }
     }
 
@@ -37,9 +37,9 @@ public class TelegramMessageSender implements MessageSender {
         msg.setText(text);
         msg.setParseMode("HTML");
         try {
-            bot.execute(msg);
+            sender.execute(msg);
         } catch (TelegramApiException e) {
-            log.error("Ошибка отправки Telegram сообщения: {}", e.getMessage());
+            log.error("Error sending Telegram message: {}", e.getMessage());
         }
     }
 
@@ -51,16 +51,12 @@ public class TelegramMessageSender implements MessageSender {
         msg.setParseMode("HTML");
         msg.setReplyMarkup(kb);
         try {
-            bot.execute(msg);
+            sender.execute(msg);
         } catch (TelegramApiException e) {
-            log.error("Ошибка отправки Telegram сообщения: {}", e.getMessage());
+            log.error("Error sending Telegram message: {}", e.getMessage());
         }
     }
 
-    /**
-     * Отправляет длинное HTML-сообщение, разбивая на части по maxLength.
-     * Telegram лимит: 4096 символов для HTML.
-     */
     @Override
     public void sendLongHtml(long chatId, String text, int maxLength) {
         if (text == null || text.isEmpty()) return;
@@ -71,7 +67,7 @@ public class TelegramMessageSender implements MessageSender {
         }
 
         List<String> parts = splitMessage(text, maxLength);
-        log.info("📨 Длинное сообщение разбито на {} частей (всего {} символов)", parts.size(), text.length());
+        log.info("Long message split into {} parts ({} chars total))", parts.size(), text.length());
 
         for (int i = 0; i < parts.size(); i++) {
             String part = parts.get(i);
@@ -88,9 +84,6 @@ public class TelegramMessageSender implements MessageSender {
         }
     }
 
-    /**
-     * Режет текст на части, не разрывая строки посередине.
-     */
     private List<String> splitMessage(String text, int maxLength) {
         List<String> parts = new ArrayList<>();
         String[] lines = text.split("\n");

@@ -4,7 +4,6 @@ import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 
 import lombok.extern.slf4j.Slf4j;
-import ru.dekabrictf.trading.bots.news.dao.UserSettingsDao;
 
 import java.sql.SQLException;
 
@@ -52,7 +51,7 @@ public class DatabaseManager {
         }
     }
     
-    public UserSettingsDao getUserSettingsDao() {
+/*    public UserSettingsDao getUserSettingsDao() {
         try {
             return new UserSettingsDao(dataSource);
         } catch (SQLException e) {
@@ -60,6 +59,7 @@ public class DatabaseManager {
             throw new RuntimeException(e);
         }
     }
+*/
 
     public void close() {
         if (dataSource != null && !dataSource.isClosed()) {
