@@ -11,13 +11,13 @@ import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import ru.dekabrictf.trading.api.config.LangConfig;
 import ru.dekabrictf.trading.api.enums.Importance;
+import ru.dekabrictf.trading.api.model.NewsItem;
 import ru.dekabrictf.trading.api.parser.CachedForexFactoryParser;
 import ru.dekabrictf.trading.api.telegram.MessageSender;
 import ru.dekabrictf.trading.api.time.Countdown;
 import ru.dekabrictf.trading.api.time.TimeUtil;
 import ru.dekabrictf.trading.bots.news.dao.UserSettingsDao;
 import ru.dekabrictf.trading.bots.news.entity.UserSettings;
-import ru.dekabrictf.trading.api.model.NewsItem;
 
 @Slf4j
 public class NewsScheduler {
@@ -33,13 +33,13 @@ public class NewsScheduler {
     private final Set<String> sentUpcomingKeys = ConcurrentHashMap.newKeySet();
 
     public NewsScheduler(CachedForexFactoryParser parser, MessageSender sender, LangConfig lang,
-                         NewsService newsService, UserSettingsDao userSettingsDao, Set<String> highImportancePairs) {
-        this.parser = parser;
-        this.sender = sender;
-        this.lang = lang;
-        this.newsService = newsService;
-        this.userSettingsDao = userSettingsDao;
-        this.highImportancePairs = highImportancePairs;
+            NewsService newsService, UserSettingsDao userSettingsDao, Set<String> highImportancePairs) {
+    		this.parser = parser;
+    		this.sender = sender;
+    		this.lang = lang;
+    		this.newsService = newsService;
+    		this.userSettingsDao = userSettingsDao;   
+    		this.highImportancePairs = highImportancePairs;
     }
 
     public void checkHighImportanceNews() {
