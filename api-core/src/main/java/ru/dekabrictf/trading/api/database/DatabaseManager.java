@@ -1,13 +1,12 @@
 package ru.dekabrictf.trading.api.database;
 
+import javax.sql.DataSource;
+
+import com.j256.ormlite.support.ConnectionSource;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 
 import lombok.extern.slf4j.Slf4j;
-
-import java.sql.SQLException;
-
-import javax.sql.DataSource;
 
 @Slf4j
 public class DatabaseManager {
@@ -39,7 +38,7 @@ public class DatabaseManager {
     public DataSource getDataSource() {
         return dataSource;
     }
-    
+        
     public void createTablesIfNotExist(Class<?> clazz) {
         try {
             com.j256.ormlite.jdbc.DataSourceConnectionSource connectionSource = 

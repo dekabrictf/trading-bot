@@ -29,9 +29,6 @@ public class Countdown {
         return ChronoUnit.HOURS.between(now, targetTime);
     }
 
-    /**
-     * Форматирует с использованием шаблонов из lang.json.
-     */
     public String format(Map<String, String> templates) {
         if (isExpired()) return templates.getOrDefault("countdown_expired", "Уже прошло");
 
