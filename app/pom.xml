@@ -21,6 +21,16 @@
             <artifactId>bot-news</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <dependency>
+            <groupId>ru.dekabrictf</groupId>
+            <artifactId>api-core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ru.dekabrictf</groupId>
+    		<artifactId>core-trading</artifactId>
+    		<version>${project.version}</version>
+		</dependency>
     </dependencies>
 
     <build>
