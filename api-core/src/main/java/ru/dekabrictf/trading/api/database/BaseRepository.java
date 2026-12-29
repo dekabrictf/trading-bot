@@ -53,7 +53,7 @@ public class BaseRepository<T, ID> {
             return Optional.ofNullable(result);
         } catch (SQLException e) {
             log.error("Failed to find {} by id: {}", entityName, e.getMessage());
-            return Optional.empty();
+            throw new RuntimeException("DB read failed", e);
         }
     }
 
@@ -66,7 +66,7 @@ public class BaseRepository<T, ID> {
             return result;
         } catch (SQLException e) {
             log.error("Failed to load all {}: {}", entityName, e.getMessage());
-            return List.of();
+            throw new RuntimeException("Database read failed for " + entityName, e); 
         }
     }
 
@@ -79,7 +79,7 @@ public class BaseRepository<T, ID> {
             return deleted > 0;
         } catch (SQLException e) {
             log.error("Failed to delete {} by id: {}", entityName, e.getMessage());
-            return false;
+            throw new RuntimeException("DB delete failed", e);
         }
     }
 
@@ -92,7 +92,7 @@ public class BaseRepository<T, ID> {
             return count;
         } catch (SQLException e) {
             log.error("Failed to count {}: {}", entityName, e.getMessage());
-            return 0;
+            throw new RuntimeException("Database count failed for " + entityName, e);
         }
     }
 }
