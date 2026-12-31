@@ -1,71 +1,46 @@
 package ru.dekabrictf.trading.api.database;
 
-import javax.sql.DataSource;
-
+import com.j256.ormlite.jdbc.DataSourceConnectionSource;
+import com.j256.ormlite.jdbc.db.MysqlDatabaseType;
 import com.j256.ormlite.support.ConnectionSource;
+import com.j256.ormlite.table.TableUtils;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
-
 import lombok.extern.slf4j.Slf4j;
+
+import javax.sql.DataSource;
+import java.sql.SQLException;
 
 @Slf4j
 public class DatabaseManager {
 
     private final HikariDataSource dataSource;
 
-    public DatabaseManager(String jdbcUrl, String username, String password) {
+    public DatabaseManager(HikariConfig config) {
         long start = System.currentTimeMillis();
-
-        HikariConfig config = new HikariConfig();
-        config.setJdbcUrl(jdbcUrl);
-        config.setUsername(username);
-        config.setPassword(password);
-        config.setDriverClassName("org.mariadb.jdbc.Driver");
-
-        config.setMaximumPoolSize(10);
-        config.setMinimumIdle(2);
-        config.setConnectionTimeout(30000);
-        config.setIdleTimeout(600000);
-        config.setMaxLifetime(1800000);
-        config.setPoolName("TradingCorePool");
-
         this.dataSource = new HikariDataSource(config);
-
         long duration = System.currentTimeMillis() - start;
-        log.info("HikariCP pool initialized: " + config.getPoolName() + " [" + duration + " ms]");
+        log.info("HikariCP pool initialized: {} [{} ms]", config.getPoolName(), duration);
     }
 
     public DataSource getDataSource() {
         return dataSource;
     }
-        
-    public void createTablesIfNotExist(Class<?> clazz) {
-        try {
-            com.j256.ormlite.jdbc.DataSourceConnectionSource connectionSource = 
-                new com.j256.ormlite.jdbc.DataSourceConnectionSource(dataSource, "jdbc:mariadb://dummy");
-            com.j256.ormlite.table.TableUtils.createTableIfNotExists(connectionSource, clazz);
-            log.info("Table created/verified: {}", clazz.getSimpleName());
-        } catch (Exception e) {
-            log.error("Error creating table: {}", e.getMessage(), e);
-        }
-    }
-    
-/*    public UserSettingsDao getUserSettingsDao() {
-        try {
-            return new UserSettingsDao(dataSource);
+
+    public void createTablesIfNotExist(Class<?> entityClass) throws Exception {
+        try (ConnectionSource cs = new DataSourceConnectionSource(dataSource, new MysqlDatabaseType())) {
+            TableUtils.createTableIfNotExists(cs, entityClass);
+            log.info("Table created/verified: {}", entityClass.getSimpleName());
         } catch (SQLException e) {
-            log.error("Error creating UserSettingsDao: {}", e.getMessage(), e);
-            throw new RuntimeException(e);
+            log.error("Failed to create table for {}", entityClass.getSimpleName(), e);
+            throw new RuntimeException("DB table init failed", e);
         }
     }
-*/
 
     public void close() {
         if (dataSource != null && !dataSource.isClosed()) {
-            long start = System.currentTimeMillis();
             dataSource.close();
-            long duration = System.currentTimeMillis() - start;
-            log.info("HikariCP pool closed [" + duration + " ms]");
+            log.info("HikariCP pool closed");
         }
     }
 }

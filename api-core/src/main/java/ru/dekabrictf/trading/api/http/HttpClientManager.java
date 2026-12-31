@@ -13,49 +13,47 @@ import java.net.Proxy;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 @Slf4j
-public class HttpClientManager implements HttpClient{
+public class HttpClientManager implements HttpClient {
 
-    private static volatile HttpClientManager instance;
-    private final OkHttpClient primaryClient;      
-    private final OkHttpClient fallbackClient;     
+    private final OkHttpClient primaryClient;
+    private final OkHttpClient fallbackClient;
     private final boolean fallbackEnabled;
-    private final AtomicBoolean usingFallback = new AtomicBoolean(false);
-    
 
     private HttpClientManager(Builder builder) {
-        this.fallbackEnabled = builder.fallbackOn429 && builder.proxyHost != null && !builder.proxyHost.isBlank();
+        this.fallbackEnabled = builder.fallbackOn429 
+            && builder.proxyHost != null 
+            && !builder.proxyHost.isBlank();
 
         this.primaryClient = buildClient(builder, null);
 
         if (fallbackEnabled) {
             Proxy proxy = new Proxy(
-                    builder.proxyType == ProxyType.SOCKS5 ? Proxy.Type.SOCKS : Proxy.Type.HTTP,
-                    new InetSocketAddress(builder.proxyHost, builder.proxyPort));
+                builder.proxyType == ProxyType.SOCKS5 ? Proxy.Type.SOCKS : Proxy.Type.HTTP,
+                new InetSocketAddress(builder.proxyHost, builder.proxyPort));
             this.fallbackClient = buildClient(builder, proxy);
-            log.info("🌐 Fallback proxy настроен: {}:{} ({})", builder.proxyHost, builder.proxyPort, builder.proxyType);
+            log.info("Fallback proxy configured: {}:{} ({})", builder.proxyHost, builder.proxyPort, builder.proxyType);
         } else {
             this.fallbackClient = null;
         }
 
-        log.info("🌐 HttpClientManager инициализирован (fallbackOn429: {})", fallbackEnabled);
+        log.info("HttpClientManager initialized (fallbackOn429: {})", fallbackEnabled);
     }
 
     private OkHttpClient buildClient(Builder builder, Proxy proxy) {
         OkHttpClient.Builder okBuilder = new OkHttpClient.Builder()
-                .connectTimeout(builder.connectTimeoutMs, TimeUnit.MILLISECONDS)
-                .readTimeout(builder.readTimeoutMs, TimeUnit.MILLISECONDS)
-                .writeTimeout(builder.writeTimeoutMs, TimeUnit.MILLISECONDS)
-                .connectionPool(new ConnectionPool(
-                        builder.maxIdleConnections,
-                        builder.keepAliveDurationMin,
-                        TimeUnit.MINUTES))
-                .retryOnConnectionFailure(false)
-                .addInterceptor(new UserAgentInterceptor(builder.userAgent))
-                .addInterceptor(new LoggingInterceptor())
-                .addInterceptor(new RetryInterceptor(builder.maxRetries));
+            .connectTimeout(builder.connectTimeoutMs, TimeUnit.MILLISECONDS)
+            .readTimeout(builder.readTimeoutMs, TimeUnit.MILLISECONDS)
+            .writeTimeout(builder.writeTimeoutMs, TimeUnit.MILLISECONDS)
+            .connectionPool(new ConnectionPool(
+                builder.maxIdleConnections,
+                builder.keepAliveDurationMin,
+                TimeUnit.MINUTES))
+            .retryOnConnectionFailure(false)
+            .addInterceptor(new UserAgentInterceptor(builder.userAgent))
+            .addInterceptor(new LoggingInterceptor())
+            .addInterceptor(new RetryInterceptor(builder.maxRetries));
 
         if (proxy != null) {
             okBuilder.proxy(proxy);
@@ -64,41 +62,28 @@ public class HttpClientManager implements HttpClient{
         return okBuilder.build();
     }
 
-    public static HttpClientManager getInstance() {
-        if (instance == null) {
-            synchronized (HttpClientManager.class) {
-                if (instance == null) {
-                    instance = new Builder().build();
-                }
-            }
-        }
-        return instance;
-    }
-
     public static Builder builder() {
         return new Builder();
     }
 
+    @Override
     public HttpResponse execute(HttpRequest request) throws IOException {
-        OkHttpClient client = usingFallback.get() && fallbackClient != null ? fallbackClient : primaryClient;
-        okhttp3.Request okRequest = buildOkRequest(request, client);
+        try {
+            return executeWithClient(primaryClient, request);
+        } catch (IOException e) {
+            if (!fallbackEnabled || fallbackClient == null) {
+                throw e;
+            }
+            log.warn("Primary request failed ({}), trying fallback proxy", e.getMessage());
+        }
+        return executeWithClient(fallbackClient, request);
+    }
+
+    private HttpResponse executeWithClient(OkHttpClient client, HttpRequest request) throws IOException {
+        okhttp3.Request okRequest = buildOkRequest(request);
         long start = System.currentTimeMillis();
 
         try (okhttp3.Response response = client.newCall(okRequest).execute()) {
-            // Если получили 429 и fallback включен — переключаемся
-            if (response.code() == 429 && fallbackEnabled && !usingFallback.get()) {
-                log.warn("⚠️ Получен 429, переключаемся на fallback proxy");
-                usingFallback.set(true);
-                response.close();
-                return execute(request); // рекурсивный вызов с fallback клиентом
-            }
-
-            // Если запрос успешен и мы на fallback — возвращаемся к основному
-            if (response.isSuccessful() && usingFallback.get()) {
-                log.info("✅ Запрос успешен, возвращаемся к основному соединению");
-                usingFallback.set(false);
-            }
-
             String body = response.body() != null ? response.body().string() : "";
             Map<String, List<String>> headers = response.headers().toMultimap();
             long duration = System.currentTimeMillis() - start;
@@ -106,28 +91,32 @@ public class HttpClientManager implements HttpClient{
         }
     }
 
-    private okhttp3.Request buildOkRequest(HttpRequest request, OkHttpClient client) {
-        HttpUrl parsedUrl = HttpUrl.get(request.getUrl());
-        if (parsedUrl == null) {
-            throw new IllegalArgumentException("Некорректный URL: " + request.getUrl());
+    private okhttp3.Request buildOkRequest(HttpRequest request) {
+        HttpUrl url = HttpUrl.get(request.getUrl());
+        if (url == null) {
+            throw new IllegalArgumentException("Invalid URL: " + request.getUrl());
         }
-        HttpUrl.Builder urlBuilder = parsedUrl.newBuilder();
+        
+        HttpUrl.Builder urlBuilder = url.newBuilder();
         request.getQueryParams().forEach(urlBuilder::addQueryParameter);
 
-        RequestBody requestBody = null;
+        RequestBody body = buildRequestBody(request);
+
+        return new okhttp3.Request.Builder()
+            .url(urlBuilder.build())
+            .method(request.getMethod().name(), body)
+            .build();
+    }
+
+    private RequestBody buildRequestBody(HttpRequest request) {
         if (request.getBody() != null) {
             String contentType = request.getHeaders().getOrDefault("Content-Type", "application/json");
-            requestBody = RequestBody.create(request.getBody(), MediaType.parse(contentType));
-        } else if (needsBody(request.getMethod())) {
-            requestBody = RequestBody.create("", MediaType.parse("application/json"));
+            return RequestBody.create(request.getBody(), MediaType.parse(contentType));
         }
-
-        okhttp3.Request.Builder reqBuilder = new okhttp3.Request.Builder()
-                .url(urlBuilder.build())
-                .method(request.getMethod().name(), requestBody);
-
-        request.getHeaders().forEach(reqBuilder::header);
-        return reqBuilder.build();
+        if (needsBody(request.getMethod())) {
+            return RequestBody.create("", MediaType.parse("application/json"));
+        }
+        return null;
     }
 
     private boolean needsBody(HttpMethod method) {
@@ -141,7 +130,7 @@ public class HttpClientManager implements HttpClient{
             fallbackClient.dispatcher().executorService().shutdown();
             fallbackClient.connectionPool().evictAll();
         }
-        log.info("🌐 HttpClientManager остановлен");
+        log.info("HttpClientManager stopped");
     }
 
     public static class Builder {
@@ -155,7 +144,7 @@ public class HttpClientManager implements HttpClient{
         private String proxyHost;
         private int proxyPort;
         private ProxyType proxyType = ProxyType.HTTP;
-        private boolean fallbackOn429 = true; // ← НОВОЕ
+        private boolean fallbackOn429 = true;
 
         public Builder connectTimeoutMs(int v) { this.connectTimeoutMs = v; return this; }
         public Builder readTimeoutMs(int v) { this.readTimeoutMs = v; return this; }
@@ -167,12 +156,10 @@ public class HttpClientManager implements HttpClient{
         public Builder proxy(String host, int port, ProxyType type) {
             this.proxyHost = host; this.proxyPort = port; this.proxyType = type; return this;
         }
-        public Builder fallbackOn429(boolean v) { this.fallbackOn429 = v; return this; } // ← НОВОЕ
+        public Builder fallbackOn429(boolean v) { this.fallbackOn429 = v; return this; }
 
         public HttpClientManager build() {
-            HttpClientManager manager = new HttpClientManager(this);
-            instance = manager;
-            return manager;
+            return new HttpClientManager(this);
         }
     }
 }

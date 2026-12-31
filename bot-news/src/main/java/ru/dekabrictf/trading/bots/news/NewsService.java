@@ -4,6 +4,7 @@ import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import ru.dekabrictf.trading.api.config.LangConfig;
 import ru.dekabrictf.trading.api.enums.Importance;
+import ru.dekabrictf.trading.api.finance.TickerNormalizer;
 import ru.dekabrictf.trading.api.model.NewsItem;
 import ru.dekabrictf.trading.api.parser.CachedForexFactoryParser;
 import ru.dekabrictf.trading.api.telegram.MessageSender;
@@ -235,15 +236,12 @@ public class NewsService {
 
     public boolean matchesPairs(String newsCurrency, List<String> userPairs) {
         if (userPairs == null || userPairs.isEmpty()) return true;
-
-        String effectiveCurrency = newsCurrency;
-        if ("XAU".equalsIgnoreCase(newsCurrency)) {
-            effectiveCurrency = "GOLD";
-        }
-
+        
+        String normalizedNews = TickerNormalizer.normalize(newsCurrency);
+        
         for (String pair : userPairs) {
-            for (String part : pair.split("/")) { 
-                if (part.trim().equalsIgnoreCase(effectiveCurrency)) return true;
+            if (TickerNormalizer.parsePairAssets(pair).contains(normalizedNews)) {
+                return true;
             }
         }
         return false;

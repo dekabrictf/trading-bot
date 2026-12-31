@@ -12,6 +12,11 @@ public @interface Telegram {
     @interface Command {
         String value();
     }
+    
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target(ElementType.METHOD)
+    public @interface AdminOnly {
+    }
 
     @Retention(RetentionPolicy.RUNTIME)
     @Target(ElementType.METHOD)

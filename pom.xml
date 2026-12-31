@@ -33,7 +33,6 @@
         <mockito.version>5.11.0</mockito.version>
     </properties>
 
-    <!-- Общие зависимости для всех модулей -->
     <dependencies>
         <dependency>
             <groupId>org.projectlombok</groupId>
@@ -70,7 +69,7 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
-
+  
     <build>
         <plugins>
             <plugin>

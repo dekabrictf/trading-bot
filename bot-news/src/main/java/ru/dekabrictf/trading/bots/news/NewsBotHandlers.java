@@ -5,6 +5,8 @@ import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
 import org.telegram.telegrambots.meta.api.objects.Message;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import ru.dekabrictf.trading.api.annotation.Telegram;
+import ru.dekabrictf.trading.api.annotation.Telegram.AdminOnly;
+import ru.dekabrictf.trading.api.config.ConfigLoader;
 import ru.dekabrictf.trading.api.config.LangConfig;
 import ru.dekabrictf.trading.api.enums.Importance;
 import ru.dekabrictf.trading.api.telegram.KeyboardBuilder;
@@ -41,6 +43,13 @@ public class NewsBotHandlers {
         this.newsService = newsService;
     }
 
+    @Telegram.Command("/reload")
+    @AdminOnly
+    public void onReload(Message msg) {
+        ConfigLoader.getInstance().reloadLang();
+        sender.send(msg.getChatId(), lang.getMessages().getOrDefault("success.lang_reloaded", "Lang reloaded."));
+    }
+    
     @Telegram.Command("/start")
     @Telegram.Permission("all")
     public void onStart(Message msg) {

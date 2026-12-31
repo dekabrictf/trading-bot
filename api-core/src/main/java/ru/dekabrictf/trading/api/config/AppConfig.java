@@ -12,6 +12,7 @@ public class AppConfig {
     private AppInfo app;
     private Map<String, BotConfig> bots;
     private ProxyConfig proxy;
+    private Long adminChatId; 
 
     @Data
     @JsonIgnoreProperties(ignoreUnknown = true)
