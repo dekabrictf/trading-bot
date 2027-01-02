@@ -1,9 +1,21 @@
 package ru.dekabrictf.trading;
 
-import com.zaxxer.hikari.HikariConfig;
-import lombok.extern.slf4j.Slf4j;
+import java.net.Proxy;
+import java.sql.SQLException;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+
 import org.telegram.telegrambots.meta.TelegramBotsApi;
 import org.telegram.telegrambots.updatesreceivers.DefaultBotSession;
+
+import com.zaxxer.hikari.HikariConfig;
+
+import lombok.extern.slf4j.Slf4j;
 
 import ru.dekabrictf.trading.api.config.AppConfig;
 import ru.dekabrictf.trading.api.config.ConfigLoader;
@@ -14,6 +26,11 @@ import ru.dekabrictf.trading.api.http.HttpClientManager;
 import ru.dekabrictf.trading.api.model.NewsItem;
 import ru.dekabrictf.trading.api.parser.CachedForexFactoryParser;
 import ru.dekabrictf.trading.api.parser.ForexFactoryParser;
+import ru.dekabrictf.trading.api.proxy.CheckHostConnectivityChecker;
+import ru.dekabrictf.trading.api.proxy.ProxyInfo;
+import ru.dekabrictf.trading.api.proxy.ProxyManager;
+import ru.dekabrictf.trading.api.proxy.ProxyProvider;
+import ru.dekabrictf.trading.api.proxy.ProxyStatus;
 import ru.dekabrictf.trading.api.scheduler.SafeTask;
 import ru.dekabrictf.trading.api.telegram.MessageSender;
 import ru.dekabrictf.trading.api.telegram.TelegramMessageSender;
@@ -25,15 +42,6 @@ import ru.dekabrictf.trading.bots.news.NewsService;
 import ru.dekabrictf.trading.bots.news.dao.UserSettingsDao;
 import ru.dekabrictf.trading.bots.news.entity.UserSettings;
 
-import java.sql.SQLException;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
-
 @Slf4j
 public class Application {
 
@@ -44,6 +52,7 @@ public class Application {
     private NewsBot newsBot;
     private ScheduledExecutorService scheduler;
     private boolean running;
+    private ProxyProvider proxyProvider;
 
     public void start() {
         try {
@@ -106,12 +115,29 @@ public class Application {
             .maxRetries(3)
             .userAgent("TradingCore/1.0");
 
-        AppConfig.ProxyConfig proxy = appConfig.getProxy();
-        if (proxy != null && proxy.isEnabled()) {
-            builder.proxy(proxy.getHost(), proxy.getPort(), ProxyType.fromString(proxy.getType()));
-            log.info("HTTP client configured with {} proxy", proxy.getType());
+        List<AppConfig.ProxyConfig> proxyList = appConfig.getProxies();
+        if (proxyList != null && !proxyList.isEmpty()) {
+            List<ProxyInfo> infos = proxyList.stream()
+                .map(p -> new ProxyInfo(
+                    p.getHost(),
+                    p.getPort(),
+                    "SOCKS5".equalsIgnoreCase(p.getType()) ? Proxy.Type.SOCKS : Proxy.Type.HTTP,
+                    ProxyStatus.UNKNOWN))
+                .toList();
+
+            proxyProvider = new ProxyManager(infos, new CheckHostConnectivityChecker());
+            proxyProvider.refresh();
+            builder.proxyProvider(proxyProvider);
+            log.info("HTTP client: dynamic proxy ({} proxies, active={})",
+                infos.size(), proxyProvider.isActive());
         } else {
-            log.info("HTTP client configured for direct connection");
+            AppConfig.ProxyConfig proxy = appConfig.getProxy();
+            if (proxy != null && proxy.isEnabled()) {
+                builder.proxy(proxy.getHost(), proxy.getPort(), ProxyType.fromString(proxy.getType()));
+                log.info("HTTP client configured with static {} proxy", proxy.getType());
+            } else {
+                log.info("HTTP client configured for direct connection");
+            }
         }
 
         httpClient = builder.build();
@@ -182,6 +208,13 @@ public class Application {
             new SafeTask(newsScheduler::checkTradingSessions, "checkTradingSessions", sender, adminChatId),
             0, 1, TimeUnit.MINUTES
         );
+        
+        if (proxyProvider != null) {
+            scheduler.scheduleWithFixedDelay(() -> {
+                try { proxyProvider.refresh(); }
+                catch (Exception e) { log.error("proxy refresh failed", e); }
+            }, 5, 5, TimeUnit.MINUTES);
+        }
 
         log.info("Scheduler registered: news {}m, alerts {}m, sessions 1m", newsInterval, alertMinutesBefore);
     }

@@ -11,8 +11,9 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 public class AppConfig {
     private AppInfo app;
     private Map<String, BotConfig> bots;
-    private ProxyConfig proxy;
-    private Long adminChatId; 
+    private ProxyConfig proxy; 
+    private List<ProxyConfig> proxies;
+    private Long adminChatId;
 
     @Data
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -33,6 +34,10 @@ public class AppConfig {
         private int alertMinutesBefore = 15;
         private String source;
         private List<String> pairs; 
+        
+        private String proxyHost;
+        private int proxyPort;
+        private String proxyType = "SOCKS5";
     }
 
     @Data

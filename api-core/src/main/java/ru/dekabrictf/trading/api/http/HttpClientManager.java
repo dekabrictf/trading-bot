@@ -6,6 +6,8 @@ import ru.dekabrictf.trading.api.enums.ProxyType;
 import ru.dekabrictf.trading.api.http.interceptor.LoggingInterceptor;
 import ru.dekabrictf.trading.api.http.interceptor.RetryInterceptor;
 import ru.dekabrictf.trading.api.http.interceptor.UserAgentInterceptor;
+import ru.dekabrictf.trading.api.proxy.CustomProxySelector;
+import ru.dekabrictf.trading.api.proxy.ProxyProvider;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -22,8 +24,8 @@ public class HttpClientManager implements HttpClient {
     private final boolean fallbackEnabled;
 
     private HttpClientManager(Builder builder) {
-        this.fallbackEnabled = builder.fallbackOn429 
-            && builder.proxyHost != null 
+        this.fallbackEnabled = builder.fallbackOn429
+            && builder.proxyHost != null
             && !builder.proxyHost.isBlank();
 
         this.primaryClient = buildClient(builder, null);
@@ -50,12 +52,15 @@ public class HttpClientManager implements HttpClient {
                 builder.maxIdleConnections,
                 builder.keepAliveDurationMin,
                 TimeUnit.MINUTES))
-            .retryOnConnectionFailure(false)
+            .retryOnConnectionFailure(true)
             .addInterceptor(new UserAgentInterceptor(builder.userAgent))
             .addInterceptor(new LoggingInterceptor())
             .addInterceptor(new RetryInterceptor(builder.maxRetries));
 
-        if (proxy != null) {
+        if (builder.proxyProvider != null) {
+            okBuilder.proxySelector(new CustomProxySelector(builder.proxyProvider));
+            log.info("Dynamic proxy selector enabled");
+        } else if (proxy != null) {
             okBuilder.proxy(proxy);
         }
 
@@ -96,7 +101,7 @@ public class HttpClientManager implements HttpClient {
         if (url == null) {
             throw new IllegalArgumentException("Invalid URL: " + request.getUrl());
         }
-        
+
         HttpUrl.Builder urlBuilder = url.newBuilder();
         request.getQueryParams().forEach(urlBuilder::addQueryParameter);
 
@@ -145,6 +150,7 @@ public class HttpClientManager implements HttpClient {
         private int proxyPort;
         private ProxyType proxyType = ProxyType.HTTP;
         private boolean fallbackOn429 = true;
+        private ProxyProvider proxyProvider;
 
         public Builder connectTimeoutMs(int v) { this.connectTimeoutMs = v; return this; }
         public Builder readTimeoutMs(int v) { this.readTimeoutMs = v; return this; }
@@ -157,6 +163,7 @@ public class HttpClientManager implements HttpClient {
             this.proxyHost = host; this.proxyPort = port; this.proxyType = type; return this;
         }
         public Builder fallbackOn429(boolean v) { this.fallbackOn429 = v; return this; }
+        public Builder proxyProvider(ProxyProvider v) { this.proxyProvider = v; return this; }
 
         public HttpClientManager build() {
             return new HttpClientManager(this);
